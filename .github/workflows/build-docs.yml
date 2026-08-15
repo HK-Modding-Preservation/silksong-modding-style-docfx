@@ -16,18 +16,21 @@ on:
         description: "Whether to run a dotnet build before a docfx build (default true)"
         type: boolean
         default: true
+      name:
+        description:
+          "The name of the mod for which docs are being built."
+        required: true
+        type: string
 
 permissions:
   actions: read
-  pages: write
-  id-token: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     environment:
       name: ${{ inputs.environment-name }}
-      url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
@@ -49,10 +52,12 @@ jobs:
         working-directory: ${{ inputs.docs-path }}
         continue-on-error: false
         run: dnx docfx --yes
-      - name: Upload assets
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: ${{ inputs.docs-path }}/_site
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Compress
+        working-directory: ${{ inputs.docs-path }}/_site
+        run: zip -r ../site.zip .
+      - name: Upload
+        run: |
+          curl -sSf -X POST "https://docs.silksong-modding.org/api/deploy/" \
+            -H "Authorization: Bearer ${{ secrets.TOKEN }}" \
+            -F "file=@${{ inputs.docs-path }}/site.zip" \
+            -F "name=${{ inputs.name }}"
